@@ -73,6 +73,25 @@ def test_infosize_arithmetic():
         _ = s2 - s1
 
 
+def test_infosize_align_to_returns_gap_to_next_boundary():
+    """InfoSize.align_to should return the padding gap as InfoSize."""
+    assert InfoSize(3, 4).align_to(32) == InfoSize(0, 4)
+    assert InfoSize(5, 0).align_to(32) == InfoSize(3, 0)
+
+
+def test_infosize_align_to_returns_zero_when_already_aligned():
+    """Aligned positions should produce zero-size gap."""
+    assert InfoSize(4, 0).align_to(32) == InfoSize(0, 0)
+    assert InfoSize(2, 0).align_to(16) == InfoSize(0, 0)
+
+
+@pytest.mark.parametrize("boundary", [0, -8, 3, 12])
+def test_infosize_align_to_rejects_invalid_boundaries(boundary):
+    """Boundary must be a positive power of two."""
+    with pytest.raises(ValueError):
+        _ = InfoSize(1, 0).align_to(boundary)
+
+
 def test_infosize_json_roundtrip():
     """InfoSize should round-trip via JSON."""
     original = InfoSize(1, 10)

@@ -111,6 +111,21 @@ class InfoSize:
         """Divides this InfoSize by an integer value using floor division."""
         return self.__truediv__(other)
 
+    def align_to(self, bits: int) -> "InfoSize":
+        """Returns the padding size needed to reach the next bit boundary.
+
+        The boundary must be a positive power of two (e.g. 32, 64, 128).
+        """
+        if not isinstance(bits, int) or bits <= 0 or (bits & (bits - 1)) != 0:
+            raise ValueError(
+                "Alignment boundary must be a positive power of two")
+
+        total = self.bits
+        mask = bits - 1
+        aligned = (total + mask) & ~mask
+        gap_bits = aligned - total
+        return InfoSize(gap_bits >> 3, gap_bits & 0x7)
+
     def to_json(self) -> str:
         """Serializes this InfoSize to a JSON string."""
         return json.dumps({"byte": self.byte, "bit": self.bit})

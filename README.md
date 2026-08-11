@@ -42,10 +42,22 @@ It supports addition, subtraction, multiplication, and division by integers, and
 
 Multiplication scales the size by an integer factor, while division uses floor division for positive integer divisors. This makes it easy to express repeated sizes or half-sized layouts in a consistent way.
 
+InfoSize also provides `align_to(bits)`, which returns the padding size needed to reach the next alignment boundary.
+
+- It rounds up the current bit position to the next `bits` boundary.
+- It returns the gap as a new InfoSize value.
+- The boundary must be a positive power of two (for example: 32, 64, 128).
+
 ```python
 size = InfoSize(1, 2)
 print(size * 3)   # 3 * (1 byte, 2 bits)
 print(size / 2)   # floor division by 2
+
+gap = InfoSize(3, 4).align_to(32)  # total=28 bits -> next 32-bit boundary
+print(gap)  # 0 bytes, 4 bits
+
+gap = InfoSize(5, 0).align_to(32)  # total=40 bits -> next 64-bit boundary
+print(gap)  # 3 bytes, 0 bits
 ```
 
 It is used for both offset and size, allowing consistent structural layout definitions.
