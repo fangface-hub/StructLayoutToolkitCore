@@ -82,17 +82,24 @@ It is used for both offset and size, allowing consistent structural layout defin
 
   | Method | Description |
   | --- | --- |
-  | to_json | Serializes InfoSize to a JSON string. |
-  | from_json | Deserializes InfoSize from a JSON string or dict payload. |
+  | serialize | Serializes InfoSize to a typed JSON string (includes `__type__ = "InfoSize"`). |
+  | deserialize | Deserializes InfoSize from a typed JSON string. |
+  | to_json | Alias of `serialize`. |
+  | from_json | Alias of `deserialize`. |
+  | to_dict | Serializes InfoSize to a dict payload (`byte`, `bit`). |
+  | from_dict | Deserializes InfoSize from a dict payload. |
 
   Example:
 
   ```python
   size = InfoSize(byte=1, bit=10)  # normalized to (2, 2)
-  json_text = size.to_json()
+  json_text = size.serialize()
 
-  restored = InfoSize.from_json(json_text)
+  restored = InfoSize.deserialize(json_text)
   print(restored.byte, restored.bit)  # 2 2
+
+  # contains __type__
+  print(json_text)  # {"__type__": "InfoSize", "byte": 2, "bit": 2}
   ```
 
 ## sltcore.Info
@@ -153,11 +160,17 @@ This allows higher‑level code to treat extracted fields as structured units ra
 
   | Method | Description |
   | --- | --- |
-  | to_json | Serializes Info to a JSON string. |
-  | from_json | Deserializes Info from a JSON string or dict payload. |
+  | serialize | Serializes Info to a typed JSON string (includes `__type__ = "Info"`). |
+  | deserialize | Deserializes Info from a typed JSON string. |
+  | to_json | Alias of `serialize`. |
+  | from_json | Alias of `deserialize`. |
+  | to_dict | Serializes Info to a dict payload. |
+  | from_dict | Deserializes Info from a dict payload. |
 
   Notes:
 
+  - `serialize`/`deserialize` handle JSON strings only.
+  - Typed payload includes `__type__ = "Info"`.
   - For integer raw values, payload stores `raw_value.type = "int"`.
   - For bytearray raw values, payload stores `raw_value.type = "bytearray"` and hex text.
   - `scale` is preserved in both directions.
@@ -166,15 +179,18 @@ This allows higher‑level code to treat extracted fields as structured units ra
 
   ```python
   info = Info.from_unsigned_int(0x2A, InfoSize(0, 8), scale=0.5)
-  json_text = info.to_json()
+  json_text = info.serialize()
 
-  restored = Info.from_json(json_text)
+  restored = Info.deserialize(json_text)
   print(restored.raw_value)  # 42
   print(restored.scale)      # 0.5
 
   info_bytes = Info.from_bytearray(bytearray([0xAA, 0xBB]), InfoSize(2, 0))
-  restored_bytes = Info.from_json(info_bytes.to_json())
+  restored_bytes = Info.deserialize(info_bytes.serialize())
   print(restored_bytes.to_bytes.hex())  # aabb
+
+  # contains __type__
+  print(json_text)
   ```
 
 Example: Creating an Info with a scale

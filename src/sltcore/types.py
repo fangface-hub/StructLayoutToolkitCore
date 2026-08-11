@@ -128,13 +128,35 @@ class InfoSize:
 
     def to_json(self) -> str:
         """Serializes this InfoSize to a JSON string."""
-        return json.dumps({"byte": self.byte, "bit": self.bit})
+        return self.serialize()
+
+    def serialize(self) -> str:
+        """Serializes this InfoSize to a typed JSON string."""
+        return json.dumps({"__type__": "InfoSize", **self.to_dict()})
+
+    def to_dict(self) -> dict[str, int]:
+        """Serializes this InfoSize to a dictionary payload."""
+        return {"byte": self.byte, "bit": self.bit}
 
     @classmethod
-    def from_json(cls, value: str | dict) -> "InfoSize":
-        """Deserializes an InfoSize from a JSON string or dict payload."""
-        payload = json.loads(value) if isinstance(value, str) else value
+    def deserialize(cls, value: str) -> "InfoSize":
+        """Deserializes an InfoSize from a typed JSON string."""
+        if not isinstance(value, str):
+            raise TypeError("InfoSize.deserialize expects a JSON string")
+        payload = json.loads(value)
+        if payload.get("__type__") != "InfoSize":
+            raise ValueError("Invalid __type__ for InfoSize payload")
         return cls(byte=payload["byte"], bit=payload["bit"])
+
+    @classmethod
+    def from_dict(cls, value: dict) -> "InfoSize":
+        """Deserializes an InfoSize from a dictionary payload."""
+        return cls(byte=value["byte"], bit=value["bit"])
+
+    @classmethod
+    def from_json(cls, value: str) -> "InfoSize":
+        """Deserializes an InfoSize from a typed JSON string."""
+        return cls.deserialize(value)
 
 
 @total_ordering
@@ -284,6 +306,10 @@ class Info:
 
     def to_json(self) -> str:
         """Serializes this Info to a JSON string."""
+        return self.serialize()
+
+    def serialize(self) -> str:
+        """Serializes this Info to a typed JSON string."""
         if isinstance(self.raw_value, bytearray):
             raw_value_payload = {
                 "type": "bytearray",
@@ -296,19 +322,40 @@ class Info:
             }
 
         payload = {
+            "__type__": "Info",
             "raw_value": raw_value_payload,
-            "info_size": {
-                "byte": self.info_size.byte,
-                "bit": self.info_size.bit,
-            },
+            "info_size": self.info_size.to_dict(),
             "scale": self.scale,
         }
         return json.dumps(payload)
 
+    def to_dict(self) -> dict:
+        """Serializes this Info to a dictionary payload."""
+        if isinstance(self.raw_value, bytearray):
+            raw_value_payload = {
+                "type": "bytearray",
+                "value": self.raw_value.hex(),
+            }
+        else:
+            raw_value_payload = {
+                "type": "int",
+                "value": self.raw_value,
+            }
+
+        return {
+            "raw_value": raw_value_payload,
+            "info_size": self.info_size.to_dict(),
+            "scale": self.scale,
+        }
+
     @classmethod
-    def from_json(cls, value: str | dict) -> "Info":
-        """Deserializes an Info from a JSON string or dict payload."""
-        payload = json.loads(value) if isinstance(value, str) else value
+    def deserialize(cls, value: str) -> "Info":
+        """Deserializes an Info from a typed JSON string."""
+        if not isinstance(value, str):
+            raise TypeError("Info.deserialize expects a JSON string")
+        payload = json.loads(value)
+        if payload.get("__type__") != "Info":
+            raise ValueError("Invalid __type__ for Info payload")
 
         raw_value_payload = payload["raw_value"]
         raw_value_type = raw_value_payload["type"]
@@ -319,10 +366,32 @@ class Info:
         else:
             raise ValueError(f"Unsupported raw_value type: {raw_value_type}")
 
-        info_size = InfoSize.from_json(payload["info_size"])
+        info_size = InfoSize.from_dict(payload["info_size"])
         return cls(raw_value=raw_value,
                    info_size=info_size,
                    scale=payload.get("scale", 1.0))
+
+    @classmethod
+    def from_json(cls, value: str) -> "Info":
+        """Deserializes an Info from a typed JSON string."""
+        return cls.deserialize(value)
+
+    @classmethod
+    def from_dict(cls, value: dict) -> "Info":
+        """Deserializes an Info from a dictionary payload."""
+        raw_value_payload = value["raw_value"]
+        raw_value_type = raw_value_payload["type"]
+        if raw_value_type == "bytearray":
+            raw_value = bytearray.fromhex(raw_value_payload["value"])
+        elif raw_value_type == "int":
+            raw_value = raw_value_payload["value"]
+        else:
+            raise ValueError(f"Unsupported raw_value type: {raw_value_type}")
+
+        info_size = InfoSize.from_dict(value["info_size"])
+        return cls(raw_value=raw_value,
+                   info_size=info_size,
+                   scale=value.get("scale", 1.0))
 
 
 def _value_to_raw(value: float, bits: int, scale: float) -> int:

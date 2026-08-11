@@ -102,6 +102,31 @@ def test_infosize_json_roundtrip():
     assert restored.bit == original.bit
 
 
+def test_infosize_dict_roundtrip():
+    """InfoSize should round-trip via dict payloads."""
+    original = InfoSize(2, 9)
+
+    restored = InfoSize.from_dict(original.to_dict())
+
+    assert restored == original
+    assert restored.byte == original.byte
+    assert restored.bit == original.bit
+
+
+def test_infosize_serialize_deserialize_roundtrip():
+    """InfoSize should round-trip via serialize/deserialize interface."""
+    original = InfoSize(3, 5)
+
+    serialized = original.serialize()
+    payload = json.loads(serialized)
+    restored = InfoSize.deserialize(serialized)
+
+    assert payload["__type__"] == "InfoSize"
+    assert restored == original
+    assert restored.byte == original.byte
+    assert restored.bit == original.bit
+
+
 def test_info_to_signed_int():
     """Test signed integer conversion."""
     # 8-bit signed
@@ -314,6 +339,29 @@ def test_info_json_roundtrip_with_int_raw_value():
     assert isinstance(restored.raw_value, int)
 
 
+def test_info_dict_roundtrip_with_int_raw_value():
+    """Info with integer raw_value should round-trip via dict payloads."""
+    original = Info.from_unsigned_int(0x2A, InfoSize(0, 8), scale=0.5)
+
+    restored = Info.from_dict(original.to_dict())
+
+    assert restored == original
+    assert isinstance(restored.raw_value, int)
+
+
+def test_info_serialize_deserialize_roundtrip_with_int_raw_value():
+    """Info int payload should round-trip via serialize/deserialize."""
+    original = Info.from_unsigned_int(0x2A, InfoSize(0, 8), scale=0.5)
+
+    serialized = original.serialize()
+    payload = json.loads(serialized)
+    restored = Info.deserialize(serialized)
+
+    assert payload["__type__"] == "Info"
+    assert restored == original
+    assert isinstance(restored.raw_value, int)
+
+
 def test_info_json_roundtrip_with_bytearray_raw_value():
     """Info with bytearray raw_value should round-trip via JSON."""
     original = Info.from_bytearray(bytearray([0xAA, 0xBB]),
@@ -326,9 +374,37 @@ def test_info_json_roundtrip_with_bytearray_raw_value():
     assert isinstance(restored.raw_value, bytearray)
 
 
-def test_info_from_json_supports_dict_payload():
-    """Info.from_json should accept dict payloads."""
+def test_info_dict_roundtrip_with_bytearray_raw_value():
+    """Info with bytearray raw_value should round-trip via dict payloads."""
+    original = Info.from_bytearray(bytearray([0xAA, 0xBB]),
+                                   InfoSize(2, 0),
+                                   scale=2.0)
+
+    restored = Info.from_dict(original.to_dict())
+
+    assert restored == original
+    assert isinstance(restored.raw_value, bytearray)
+
+
+def test_info_serialize_deserialize_roundtrip_with_bytearray_raw_value():
+    """Info bytearray payload should round-trip via serialize/deserialize."""
+    original = Info.from_bytearray(bytearray([0xAA, 0xBB]),
+                                   InfoSize(2, 0),
+                                   scale=2.0)
+
+    serialized = original.serialize()
+    payload = json.loads(serialized)
+    restored = Info.deserialize(serialized)
+
+    assert payload["__type__"] == "Info"
+    assert restored == original
+    assert isinstance(restored.raw_value, bytearray)
+
+
+def test_info_from_json_rejects_dict_payload():
+    """Info.from_json should reject dict payloads."""
     payload = {
+        "__type__": "Info",
         "raw_value": {
             "type": "int",
             "value": 15
@@ -340,20 +416,16 @@ def test_info_from_json_supports_dict_payload():
         "scale": 1.0,
     }
 
-    info = Info.from_json(payload)
-
-    assert info.raw_value == 15
-    assert info.info_size == InfoSize(0, 4)
-    assert info.scale == 1.0
+    with pytest.raises(TypeError):
+        _ = Info.from_json(payload)
 
 
-def test_infosize_from_json_supports_dict_payload():
-    """InfoSize.from_json should accept dict payloads."""
-    payload = {"byte": 2, "bit": 1}
+def test_infosize_from_json_rejects_dict_payload():
+    """InfoSize.from_json should reject dict payloads."""
+    payload = {"__type__": "InfoSize", "byte": 2, "bit": 1}
 
-    size = InfoSize.from_json(payload)
-
-    assert size == InfoSize(2, 1)
+    with pytest.raises(TypeError):
+        _ = InfoSize.from_json(payload)
 
 
 def test_info_json_payload_shape():
@@ -361,6 +433,7 @@ def test_info_json_payload_shape():
     info = Info.from_unsigned_int(3, InfoSize(0, 3), scale=0.25)
     payload = json.loads(info.to_json())
 
+    assert payload["__type__"] == "Info"
     assert payload["raw_value"]["type"] == "int"
     assert payload["raw_value"]["value"] == 3
     assert payload["info_size"] == {"byte": 0, "bit": 3}
