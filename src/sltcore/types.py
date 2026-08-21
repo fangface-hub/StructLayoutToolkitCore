@@ -5,6 +5,20 @@ import struct
 from dataclasses import dataclass, field
 from functools import total_ordering
 
+from .virtual_byte_array import virtual_bytearray
+
+
+def _is_bytes_like(value: object) -> bool:
+    """Return whether value is a supported byte sequence."""
+    return isinstance(value, (bytes, bytearray, virtual_bytearray))
+
+
+def _to_bytes(value: bytes | bytearray | virtual_bytearray) -> bytes:
+    """Convert a supported byte sequence to bytes."""
+    if isinstance(value, virtual_bytearray):
+        return value.to_bytes()
+    return bytes(value)
+
 
 def _has_struct_half():
     """Checks if the current Python environment supports
@@ -164,8 +178,11 @@ class InfoSize:
 class Info:
     """Represents a slice of bits extracted from a bytearray,
        along with its size information."""
-    raw_value: int | bytearray = field(
-        default=0, metadata={"desc": "raw value as integer or bytearray"})
+    raw_value: int | bytearray | virtual_bytearray = field(
+        default=0,
+        metadata={
+            "desc": "raw value as integer, bytearray, or virtual_bytearray"
+        })
     info_size: InfoSize = field(default_factory=InfoSize,
                                 metadata={"desc": "size information"})
     scale: float = field(default=1.0, metadata={"desc": "LSB scale"})
@@ -235,6 +252,18 @@ class Info:
             int.from_bytes(buf[:size.bytes], "big") & size.mask, size, scale)
 
     @classmethod
+    def from_virtual_bytearray(cls,
+                               buf: virtual_bytearray,
+                               size: InfoSize,
+                               scale: float = 1.0):
+        """Creates an Info instance from a virtual_bytearray."""
+        if size.bit == 0:
+            return cls(buf, size, scale)
+        return cls(
+            int.from_bytes(buf.to_bytes()[:size.bytes], "big") & size.mask,
+            size, scale)
+
+    @classmethod
     def from_float(cls, value: float, size: InfoSize, scale: float = 1.0):
         """Creates an Info instance from a float value, converting it to
            its raw bit representation based on the specified size."""
@@ -249,9 +278,10 @@ class Info:
     @property
     def to_unsigned_int(self) -> int:
         """Returns the extracted bits as an unsigned integer."""
-        if isinstance(self.raw_value, bytearray):
-            return int.from_bytes(self.raw_value[:self.info_size.bytes],
-                                  "big") & self.info_size.mask
+        if _is_bytes_like(self.raw_value):
+            return int.from_bytes(
+                _to_bytes(self.raw_value)[:self.info_size.bytes],
+                "big") & self.info_size.mask
         return self.raw_value
 
     @property
@@ -278,10 +308,18 @@ class Info:
     def to_bytes(self) -> bytes:
         """Returns the extracted bits as a bytes object."""
         byte_len = self.info_size.bytes
-        if isinstance(self.raw_value, bytearray):
-            return bytes(self.raw_value[:byte_len])
+        if _is_bytes_like(self.raw_value):
+            return _to_bytes(self.raw_value)[:byte_len]
         value = self.to_unsigned_int
         return value.to_bytes(byte_len, byteorder="big")
+
+    @property
+    def to_virtual_bytearray(self) -> virtual_bytearray:
+        """Returns the extracted bits as a virtual_bytearray."""
+        byte_len = self.info_size.bytes
+        if _is_bytes_like(self.raw_value):
+            return virtual_bytearray([self.raw_value])[:byte_len]
+        return virtual_bytearray([self.to_bytes])
 
     @property
     def to_bool(self) -> bool:
@@ -310,10 +348,10 @@ class Info:
 
     def serialize(self) -> str:
         """Serializes this Info to a typed JSON string."""
-        if isinstance(self.raw_value, bytearray):
+        if _is_bytes_like(self.raw_value):
             raw_value_payload = {
                 "type": "bytearray",
-                "value": self.raw_value.hex(),
+                "value": _to_bytes(self.raw_value).hex(),
             }
         else:
             raw_value_payload = {
@@ -331,10 +369,10 @@ class Info:
 
     def to_dict(self) -> dict:
         """Serializes this Info to a dictionary payload."""
-        if isinstance(self.raw_value, bytearray):
+        if _is_bytes_like(self.raw_value):
             raw_value_payload = {
                 "type": "bytearray",
-                "value": self.raw_value.hex(),
+                "value": _to_bytes(self.raw_value).hex(),
             }
         else:
             raw_value_payload = {

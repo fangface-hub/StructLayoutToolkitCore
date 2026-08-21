@@ -1,8 +1,17 @@
 """Bit-level operations for structured data layouts."""
 from sltcore.types import Info, InfoSize
+from sltcore.virtual_byte_array import virtual_bytearray
 
 
-def bits_get(buf: bytearray,
+def _int_from_bytes(buf: bytearray | virtual_bytearray) -> int:
+    """Convert a byte sequence to an integer without materializing it."""
+    value = 0
+    for byte in buf:
+        value = (value << 8) | byte
+    return value
+
+
+def bits_get(buf: bytearray | virtual_bytearray,
              offset: InfoSize,
              size: InfoSize,
              scale: float = 1.0) -> Info:
@@ -14,7 +23,7 @@ def bits_get(buf: bytearray,
        the `scale` parameter represents the LSB weight used
          for value normalization.
     Parameters:
-    - buf (bytearray): The source bytearray to extract bits from.
+    - buf: The source bytearray or virtual_bytearray to extract bits from.
     - offset (InfoSize): The bit offset from the start of buf to begin
       extraction.
     - size (InfoSize): The number of bits to extract.
@@ -34,16 +43,16 @@ def bits_get(buf: bytearray,
       significant bit of raw_value.
     """
     if offset.bit == 0 and size.bit == 0:
-        return Info(raw_value=buf[offset.byte:offset.byte + size.byte],
-                    info_size=size,
-                    scale=scale)
+        raw_value = virtual_bytearray([buf
+                                       ])[offset.byte:offset.byte + size.byte]
+        return Info(raw_value=raw_value, info_size=size, scale=scale)
 
     # Correct byte span (handles cross-byte bit ranges)
     need = _required_bytes_for_extraction(offset, size)
 
     # Extract bytes
-    chunk = buf[offset.byte:offset.byte + need]
-    value = int.from_bytes(chunk, "big")
+    chunk = virtual_bytearray([buf])[offset.byte:offset.byte + need]
+    value = _int_from_bytes(chunk)
 
     # Front-pack
     shift = (need * 8) - size.bits - offset.bit
@@ -63,12 +72,13 @@ def bits_set(buf: bytearray, offset: InfoSize, value: Info) -> None:
     """
     write_size = value.info_size
 
-    if isinstance(value.raw_value, bytearray):
+    if isinstance(value.raw_value, (bytearray, virtual_bytearray)):
         if offset.bit == 0 and write_size.bit == 0:
+            source = virtual_bytearray([value.raw_value])[:write_size.byte]
             buf[offset.byte:offset.byte +
-                write_size.byte] = (value.raw_value[:write_size.byte])
+                write_size.byte] = (source.to_bytearray())
             return
-        raw_value = (int.from_bytes(value.raw_value[:write_size.bytes], "big")
+        raw_value = (_int_from_bytes(value.raw_value[:write_size.bytes])
                      & write_size.mask)
     else:
         raw_value = value.to_unsigned_int & write_size.mask
@@ -80,7 +90,7 @@ def bits_set(buf: bytearray, offset: InfoSize, value: Info) -> None:
     end = start + need
 
     # Read existing bytes
-    chunk = int.from_bytes(buf[start:end], "big")
+    chunk = _int_from_bytes(virtual_bytearray([buf])[start:end])
 
     # Compute shift
     shift = (need * 8) - write_size.bits - offset.bit

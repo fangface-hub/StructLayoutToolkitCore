@@ -5,6 +5,7 @@ import math
 import pytest
 
 from sltcore.types import Info, InfoSize
+from sltcore.virtual_byte_array import virtual_bytearray
 
 
 def test_infosize_normalization():
@@ -291,6 +292,41 @@ def test_info_from_bytearray_returns_copy_for_byte_aligned_size():
     source[0] = 0xFF
 
     assert info.raw_value == bytearray([0x10, 0x20])
+
+
+def test_info_supports_virtual_bytearray_raw_value():
+    """Info should read and serialize a virtual bytearray raw value."""
+    raw_value = virtual_bytearray([b"\x12", bytearray(b"\x34")])
+    info = Info(raw_value, InfoSize(2, 0))
+
+    assert info.to_unsigned_int == 0x1234
+    assert info.to_bytes == b"\x12\x34"
+
+    payload = json.loads(info.serialize())
+    assert payload["raw_value"] == {"type": "bytearray", "value": "1234"}
+
+
+def test_info_virtual_bytearray_conversions_are_zero_copy_when_possible():
+    """Virtual bytearray conversions should preserve the source view."""
+    source = bytearray(b"\x12\x34\x56")
+    raw_value = virtual_bytearray([source])
+    info = Info.from_virtual_bytearray(raw_value, InfoSize(2, 0))
+
+    assert info.raw_value is raw_value
+    result = info.to_virtual_bytearray
+    source[0] = 0xAA
+
+    assert result.to_bytes() == b"\xAA\x34"
+
+
+def test_info_to_virtual_bytearray_from_integer():
+    """Integer raw values should convert to a virtual bytearray."""
+    info = Info(0x1234, InfoSize(2, 0))
+
+    result = info.to_virtual_bytearray
+
+    assert isinstance(result, virtual_bytearray)
+    assert result.to_bytes() == b"\x12\x34"
 
 
 def test_info_from_float():

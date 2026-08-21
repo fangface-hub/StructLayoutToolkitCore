@@ -9,8 +9,10 @@ sltcore provides a minimal and consistent bit-level abstraction layer for buildi
 After installing the package, you can:
 
 - Extract arbitrary bit ranges from a bytearray using bits_get
+- Extract arbitrary bit ranges from a bytearray or virtual_bytearray using bits_get
 - Write arbitrary bit ranges into a bytearray using bits_set
 - Represent sizes and offsets uniformly with InfoSize
+- Compose byte sequences without copying with virtual_bytearray
 - Build structured binary layouts on top of a stable bit‑operation core
 
 ## Quick Examples: bits_get / bits_set
@@ -104,7 +106,11 @@ It is used for both offset and size, allowing consistent structural layout defin
 
 ## sltcore.Info
 
-Info stores an InfoSize and a raw integer value.
+Info stores an InfoSize and a raw integer or byte sequence value.
+
+The raw value can be an `int`, `bytearray`, or `virtual_bytearray`. Byte
+sequences are kept as byte-oriented values and are converted to `bytes` only
+when a materialized result is requested.
 
 It also supports an optional `scale` value, which defaults to `1.0` and
 represents the value of one least-significant bit.
@@ -120,7 +126,7 @@ This allows higher‑level code to treat extracted fields as structured units ra
 
   | Field | Type | Description |
   | --- | --- | --- |
-  | raw_value | int or bytearray | The internal integer representation of the field.<br>It is obtained by converting the corresponding bytes into an integer and applying the size mask so that the value fits within the bit width specified by InfoSize. |
+  | raw_value | int, bytearray, or virtual_bytearray | The internal value of the field. Byte sequences can remain virtual so that composed data is not copied unnecessarily. |
   | info_size | InfoSize | Size descriptor for this value.<br>It provides the byte and bit length of the field and determines how the raw_value is masked, extracted, and written back into the byte sequence. |
 
 - __Classmethod List__
@@ -132,6 +138,7 @@ This allows higher‑level code to treat extracted fields as structured units ra
   | from_unsigned_int | Creates an Info instance from an unsigned integer value while masking it to the requested bit width. |
   | from_bytes | Creates an Info instance from a bytes object, ensuring that the value fits within the specified size by applying a bitmask. |
   | from_bytearray | Creates an Info instance from a bytearray, ensuring that the value fits within the specified size by applying a bitmask. |
+  | from_virtual_bytearray | Creates an Info instance from a virtual_bytearray. Byte-aligned values retain the virtual byte array without copying. |
   | from_float | Creates an Info instance from a float value, converting it to its raw bit representation based on the specified size. |
 
   Example: Creating an Info from a float value
@@ -152,6 +159,7 @@ This allows higher‑level code to treat extracted fields as structured units ra
   | to_signed_int | int | Returns the extracted bits as a signed integer. |
   | to_hex | str | Returns the extracted bits as a hexadecimal string. |
   | to_bytes | bytes | Returns the extracted bits as a bytes object. |
+  | to_virtual_bytearray | virtual_bytearray | Returns the extracted bits as a virtual_bytearray. Byte-sequence raw values are returned as zero-copy slices. |
   | to_bool | bool | Returns the extracted bits as a boolean value. |
   | to_float | float | Returns the extracted bits as a float. |
   | byte_swap | Info | Returns a new Info instance with the byte order reversed. |
@@ -205,11 +213,14 @@ print(info.to_float)   # 5.0
 
 ## sltcore.bits_get
 
-bits_get extracts a field from a bytearray using an offset and size, and returns an Info object.
+bits_get extracts a field from a bytearray or virtual_bytearray using an
+offset and size, and returns an Info object. Byte-aligned results are
+represented as zero-copy virtual_bytearray slices. Non-byte-aligned results
+are converted to an integer for bit masking and front-packing.
 
 Input:
 
-- bytearray buffer
+- bytearray or virtual_bytearray buffer
 - InfoSize offset
 - InfoSize size
 
@@ -228,6 +239,28 @@ Input:
 - Info value (which includes its size)
 
 The function masks and replaces the target bit range inside the buffer.
+
+## sltcore.virtual_bytearray
+
+`virtual_bytearray` represents one continuous byte sequence backed by a flat
+list of `bytes`, `bytearray`, and other `virtual_bytearray` chunks. Nested
+virtual byte arrays are flattened during construction.
+
+Indexing and iteration expose the logical byte sequence. A slice with
+`step == 1` returns another zero-copy `virtual_bytearray`; slices with another
+step materialize the selected bytes. Use `to_bytes()` or `to_bytearray()` when
+an actual copied buffer is explicitly required.
+
+```python
+from sltcore import virtual_bytearray
+
+source = bytearray(b"abcdef")
+value = virtual_bytearray([b"ab", source])
+
+part = value[1:5]       # zero-copy virtual_bytearray slice
+print(part.to_bytes())  # b"bcde"
+print(value[2])         # 99 (ord("c"))
+```
 
 ## Documentation
 

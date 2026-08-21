@@ -2,6 +2,7 @@
 
 from sltcore.bits import _required_bytes_for_extraction, bits_get, bits_set
 from sltcore.types import Info, InfoSize
+from sltcore.virtual_byte_array import virtual_bytearray
 
 
 def test_required_bytes_for_extraction():
@@ -94,8 +95,8 @@ def test_bits_get_byte_aligned_returns_slice():
     buf = bytearray([0x11, 0x22, 0x33, 0x44])
     info = bits_get(buf, InfoSize(1, 0), InfoSize(2, 0), scale=2.0)
 
-    assert isinstance(info.raw_value, bytearray)
-    assert info.raw_value == bytearray([0x22, 0x33])
+    assert isinstance(info.raw_value, virtual_bytearray)
+    assert info.raw_value.to_bytes() == b"\x22\x33"
     assert info.info_size == InfoSize(2, 0)
     assert info.scale == 2.0
 
@@ -105,8 +106,8 @@ def test_bits_get_zero_size_byte_aligned_returns_empty_slice():
     buf = bytearray([0xAA, 0xBB])
     info = bits_get(buf, InfoSize(1, 0), InfoSize(0, 0))
 
-    assert isinstance(info.raw_value, bytearray)
-    assert info.raw_value == bytearray()
+    assert isinstance(info.raw_value, virtual_bytearray)
+    assert info.raw_value.to_bytes() == b""
     assert info.info_size == InfoSize(0, 0)
 
 
@@ -137,3 +138,23 @@ def test_bits_set_bytearray_non_aligned_uses_lower_bits_path():
     info = bits_get(buf, offset, size)
 
     assert info.raw_value == 0b101000
+
+
+def test_bits_get_is_zero_copy_for_bytearray():
+    """Bytearray input should be represented by a non-owning virtual slice."""
+    buf = bytearray([0x11, 0x22, 0x33])
+
+    info = bits_get(buf, InfoSize(1, 0), InfoSize(1, 0))
+    buf[1] = 0xAA
+
+    assert info.raw_value.to_bytes() == b"\xAA"
+
+
+def test_bits_get_accepts_virtual_bytearray_without_materializing():
+    """Virtual bytearray input should remain virtual during extraction."""
+    buf = virtual_bytearray([bytearray([0x11]), b"\x22\x33"])
+
+    info = bits_get(buf, InfoSize(1, 0), InfoSize(1, 0))
+
+    assert isinstance(info.raw_value, virtual_bytearray)
+    assert info.raw_value.to_bytes() == b"\x22"
