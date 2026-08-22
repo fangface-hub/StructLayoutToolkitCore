@@ -66,6 +66,74 @@ class virtual_bytearray:  # pylint: disable=invalid-name
                 return chunk_index
         raise IndexError("VirtualByteArray index out of range")
 
+    def write_byte(self, index: int, value: int) -> None:
+        """Write one byte to the underlying mutable chunk."""
+        try:
+            index = operator.index(index)
+            value = operator.index(value)
+        except TypeError as error:
+            raise TypeError("index and value must be integers") from error
+
+        if index < 0:
+            index += self._length
+        if index < 0 or index >= self._length:
+            raise IndexError("VirtualByteArray index out of range")
+        if value < 0 or value > 255:
+            raise ValueError("byte must be in range(0, 256)")
+
+        chunk_index = self._find_chunk(index)
+        chunk_start = 0 if chunk_index == 0 else self._ends[chunk_index - 1]
+        chunk = self._chunks[chunk_index]
+        if chunk.readonly:
+            raise TypeError("cannot write to an immutable chunk")
+        chunk[index - chunk_start] = value
+
+    def write_slice(
+        self,
+        start: int,
+        data: bytes | bytearray | "virtual_bytearray",
+    ) -> None:
+        """Write bytes across the underlying chunks without resizing."""
+        try:
+            start = operator.index(start)
+        except TypeError as error:
+            raise TypeError("start must be an integer") from error
+
+        if not isinstance(data, (bytes, bytearray, virtual_bytearray)):
+            raise TypeError(
+                "data must be bytes, bytearray, or VirtualByteArray")
+
+        data_length = len(data)
+        range_invalid = (start < 0 or start > self._length
+                         or data_length > self._length - start)
+        if range_invalid:
+            raise IndexError("VirtualByteArray slice out of range")
+        if data_length == 0:
+            return
+
+        end = start + data_length
+        chunk_index = self._find_chunk(start)
+        target_chunks: list[tuple[memoryview, int, int]] = []
+        chunk_start = 0 if chunk_index == 0 else self._ends[chunk_index - 1]
+        while chunk_start < end:
+            chunk = self._chunks[chunk_index]
+            local_start = max(start, chunk_start) - chunk_start
+            local_end = min(end, chunk_start + len(chunk)) - chunk_start
+            target_chunks.append((chunk, local_start, local_end))
+            if chunk.readonly:
+                raise TypeError("cannot write to an immutable chunk")
+            chunk_index += 1
+            chunk_start += len(chunk)
+
+        source = data
+        if isinstance(data, virtual_bytearray):
+            source = data.to_bytes()
+        position = 0
+        for chunk, local_start, local_end in target_chunks:
+            size = local_end - local_start
+            chunk[local_start:local_end] = source[position:position + size]
+            position += size
+
     @classmethod
     def _from_views(cls, chunks: list[memoryview]) -> "virtual_bytearray":
         result = cls()

@@ -50,3 +50,48 @@ def test_virtual_byte_array_converts_and_rejects_invalid_inputs():
         _ = value[6]
     with pytest.raises(TypeError):
         _ = value["1"]
+
+
+def test_virtual_byte_array_writes_underlying_bytearray_chunks():
+    first = bytearray(b"abc")
+    second = bytearray(b"def")
+    value = virtual_bytearray([first, second])
+
+    value.write_byte(2, ord("Z"))
+    value.write_slice(1, b"12345")
+
+    assert first == bytearray(b"a12")
+    assert second == bytearray(b"345")
+    assert value.to_bytes() == b"a12345"
+
+
+def test_virtual_byte_array_write_slice_accepts_virtual_bytearray():
+    destination = virtual_bytearray([bytearray(b"abcdef")])
+    source = virtual_bytearray([b"12", bytearray(b"34")])
+
+    destination.write_slice(1, source)
+
+    assert destination.to_bytes() == b"a1234f"
+
+
+def test_virtual_byte_array_writes_reject_immutable_chunks_atomically():
+    first = bytearray(b"abc")
+    value = virtual_bytearray([first, b"def"])
+
+    with pytest.raises(TypeError):
+        value.write_slice(1, b"12345")
+
+    assert value.to_bytes() == b"abcdef"
+
+
+def test_virtual_byte_array_writes_validate_ranges_and_values():
+    value = virtual_bytearray([bytearray(b"abc")])
+
+    with pytest.raises(IndexError):
+        value.write_byte(3, 0)
+    with pytest.raises(ValueError):
+        value.write_byte(0, 256)
+    with pytest.raises(IndexError):
+        value.write_slice(2, b"123")
+    with pytest.raises(IndexError):
+        value.write_slice(-1, b"1")
