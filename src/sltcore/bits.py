@@ -5,10 +5,9 @@ from sltcore.virtual_byte_array import virtual_bytearray
 
 def _int_from_bytes(buf: bytearray | virtual_bytearray) -> int:
     """Convert a byte sequence to an integer without materializing it."""
-    value = 0
-    for byte in buf:
-        value = (value << 8) | byte
-    return value
+    if isinstance(buf, virtual_bytearray):
+        buf = buf.to_bytes()
+    return int.from_bytes(buf, "big")
 
 
 def bits_get(buf: bytearray | virtual_bytearray,

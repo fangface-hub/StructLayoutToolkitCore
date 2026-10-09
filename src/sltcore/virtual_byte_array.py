@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import operator
+from bisect import bisect_right
 from collections.abc import Iterable, Iterator
 
 
@@ -61,10 +62,10 @@ class virtual_bytearray:  # pylint: disable=invalid-name
         return self._chunks[chunk_index][index - chunk_start]
 
     def _find_chunk(self, index: int) -> int:
-        for chunk_index, end in enumerate(self._ends):
-            if index < end:
-                return chunk_index
-        raise IndexError("VirtualByteArray index out of range")
+        chunk_index = bisect_right(self._ends, index)
+        if chunk_index >= len(self._ends):
+            raise IndexError("VirtualByteArray index out of range")
+        return chunk_index
 
     def write_byte(self, index: int, value: int) -> None:
         """Write one byte to the underlying mutable chunk."""
@@ -151,8 +152,9 @@ class virtual_bytearray:  # pylint: disable=invalid-name
 
         chunks: list[memoryview] = []
 
-        position = 0
-        for chunk in self._chunks:
+        first = bisect_right(self._ends, start)
+        position = 0 if first == 0 else self._ends[first - 1]
+        for chunk in self._chunks[first:]:
             chunk_end = position + len(chunk)
             overlap_start = max(start, position)
             overlap_end = min(stop, chunk_end)
@@ -170,9 +172,11 @@ class virtual_bytearray:  # pylint: disable=invalid-name
             yield from chunk
 
     def to_bytes(self) -> bytes:
+        """Convert the virtual_bytearray to a bytes object."""
         return b"".join(self._chunks)
 
     def to_bytearray(self) -> bytearray:
+        """Convert the virtual_bytearray to a bytearray object."""
         result = bytearray(self._length)
         destination = memoryview(result)
         offset = 0
