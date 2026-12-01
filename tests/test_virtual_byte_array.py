@@ -95,3 +95,12 @@ def test_virtual_byte_array_writes_validate_ranges_and_values():
         value.write_slice(2, b"123")
     with pytest.raises(IndexError):
         value.write_slice(-1, b"1")
+
+
+def test_extended_slice_returns_copy():
+    buf = bytearray(b"abcd")
+    vba = virtual_bytearray([buf])
+    stepped = vba[::-1]
+    assert stepped.to_bytes() == b"dcba"
+    buf[0] = ord("z")
+    assert stepped.to_bytes() == b"dcba"

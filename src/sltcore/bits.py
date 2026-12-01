@@ -32,7 +32,12 @@ def bits_get(buf: bytearray | virtual_bytearray,
     - Info: An Info object where raw_value contains the extracted bits as an
       integer, and info_size indicates the size of the extracted data.
 
+    Raises:
+    - IndexError: If the requested range exceeds the buffer length.
+
     Notes:
+    - For byte-aligned ranges, raw_value is a zero-copy view of buf, so later
+      changes to buf are visible through the returned Info.
     - The extraction returns the bits as an integer in the raw_value
       field of the Info object.
     - Only the necessary byte range is extracted.
@@ -41,6 +46,7 @@ def bits_get(buf: bytearray | virtual_bytearray,
       the first bit of the extracted range aligns with the most
       significant bit of raw_value.
     """
+    _check_range(len(buf), offset, size)
     if offset.bit == 0 and size.bit == 0:
         raw_value = virtual_bytearray([buf
                                        ])[offset.byte:offset.byte + size.byte]
@@ -70,6 +76,7 @@ def bits_set(buf: bytearray, offset: InfoSize, value: Info) -> None:
     the raw data to be written.
     """
     write_size = value.info_size
+    _check_range(len(buf), offset, write_size)
 
     if isinstance(value.raw_value, (bytearray, virtual_bytearray)):
         if offset.bit == 0 and write_size.bit == 0:
@@ -102,6 +109,12 @@ def bits_set(buf: bytearray, offset: InfoSize, value: Info) -> None:
 
     # Write back
     buf[start:end] = chunk.to_bytes(need, "big")
+
+
+def _check_range(buf_len: int, offset: InfoSize, size: InfoSize) -> None:
+    """Raise IndexError if the bit range exceeds the buffer length."""
+    if offset.bits + size.bits > buf_len * 8:
+        raise IndexError("bit range exceeds buffer length")
 
 
 def _required_bytes_for_extraction(offset: InfoSize, size: InfoSize) -> int:

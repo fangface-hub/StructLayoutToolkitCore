@@ -158,3 +158,23 @@ def test_bits_get_accepts_virtual_bytearray_without_materializing():
 
     assert isinstance(info.raw_value, virtual_bytearray)
     assert info.raw_value.to_bytes() == b"\x22"
+
+
+def test_bits_get_out_of_range_raises():
+    import pytest
+    from sltcore import InfoSize, bits_get
+    with pytest.raises(IndexError):
+        bits_get(bytearray(2), InfoSize(1, 4), InfoSize(0, 12))
+    with pytest.raises(IndexError):
+        bits_get(bytearray(2), InfoSize(1, 0), InfoSize(2, 0))
+
+
+def test_bits_set_out_of_range_raises_without_resizing():
+    import pytest
+    from sltcore import Info, InfoSize, bits_set
+    buf = bytearray(2)
+    with pytest.raises(IndexError):
+        bits_set(buf, InfoSize(1, 0), Info(1, InfoSize(2, 0)))
+    with pytest.raises(IndexError):
+        bits_set(buf, InfoSize(1, 4), Info(1, InfoSize(0, 12)))
+    assert buf == bytearray(2)
