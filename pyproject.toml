@@ -1,6 +1,6 @@
 [project]
 name = "sltcore"
-version = "1.7.1"
+version = "1.7.2"
 license = "MIT"
 license-files = ["LICENSE"]
 description = "A toolkit for handling structured data layouts and bit-level operations."
@@ -14,7 +14,7 @@ keywords = ["struct", "byte", "bit", "layout", "data", "serialization", "deseria
 
 [project.urls]
 Homepage = "https://github.com/fangface-hub/StructLayoutToolkitCore"
-Documentation = "https://readthedocs.org"
+Documentation = "https://github.com/fangface-hub/StructLayoutToolkitCore#readme"
 Repository = "https://github.com/fangface-hub/StructLayoutToolkitCore"
 Issues = "https://github.com/fangface-hub/StructLayoutToolkitCore/issues"
 

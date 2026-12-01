@@ -474,3 +474,28 @@ def test_info_json_payload_shape():
     assert payload["raw_value"]["value"] == 3
     assert payload["info_size"] == {"byte": 0, "bit": 3}
     assert payload["scale"] == 0.25
+
+
+def test_info_ordering_uses_raw_value_consistent_with_eq():
+    from sltcore import Info, InfoSize
+    size = InfoSize(1, 0)
+    assert Info(bytearray(b"\x05"), size) == Info(bytearray(b"\x05"), size)
+    assert Info(bytearray(b"\x02"), size) < Info(5, size)
+    assert not Info(5, size) < Info(bytearray(b"\x05"), size)
+
+
+def test_float_to_bits_half_fallback_matches_struct():
+    import math
+    import struct
+    from sltcore.types import _float_to_bits_half
+    values = [0.0, -0.0, 1.0, -2.5, 0.1, 65504.0, 65520.0, 1e6, -1e6,
+              2**-14, 2**-24, 2**-25, 3 * 2**-25, 1.0009765625 + 2**-12,
+              float("inf"), float("-inf")]
+    for value in values:
+        try:
+            expected = struct.unpack(">H", struct.pack(">e", value))[0]
+        except OverflowError:
+            expected = 0x7C00 if value > 0 else 0xFC00
+        assert _float_to_bits_half(value) == expected, value
+    assert math.isnan(struct.unpack(">e", struct.pack(
+        ">H", _float_to_bits_half(float("nan"))))[0])

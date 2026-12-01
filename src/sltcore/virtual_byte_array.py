@@ -39,6 +39,12 @@ class virtual_bytearray:  # pylint: disable=invalid-name
         return self._length
 
     def __getitem__(self, key: int | slice) -> int | "virtual_bytearray":
+        """Return a byte or a slice.
+
+        Slices with step 1 are zero-copy views of the underlying buffers.
+        Slices with any other step return a new copy that does not share
+        memory with the original, so writes to it are not reflected.
+        """
         if isinstance(key, slice):
             start, stop, step = key.indices(self._length)
             if step != 1:
@@ -94,7 +100,11 @@ class virtual_bytearray:  # pylint: disable=invalid-name
         start: int,
         data: bytes | bytearray | "virtual_bytearray",
     ) -> None:
-        """Write bytes across the underlying chunks without resizing."""
+        """Write bytes across the underlying chunks without resizing.
+
+        No intermediate copy is made for bytes/bytearray sources, so the
+        behavior is undefined if `data` overlaps the destination memory.
+        """
         try:
             start = operator.index(start)
         except TypeError as error:

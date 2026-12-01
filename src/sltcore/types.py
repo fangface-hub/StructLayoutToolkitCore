@@ -2,6 +2,7 @@
 import json
 import math
 import struct
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import total_ordering
 
@@ -211,7 +212,7 @@ class Info:
             return NotImplemented
         if self.info_size != other.info_size:
             return self.info_size < other.info_size
-        return self.to_float < other.to_float
+        return self.to_unsigned_int < other.to_unsigned_int
 
     @classmethod
     def from_unsigned_int(cls, value: int, size: InfoSize, scale: float = 1.0):
@@ -463,26 +464,36 @@ def _float_from_bits_half(raw: int) -> float:
 
 
 def _float_to_bits_half(value: float) -> int:
-    """Converts a Python float to half-precision bits without struct support."""
+    """Converts a Python float to half-precision bits without struct support.
+
+    Rounds to nearest-even, encodes subnormals, and overflows to infinity.
+    """
     sign = 1 if math.copysign(1.0, value) < 0 else 0
     v = abs(value)
 
+    if math.isnan(v):
+        return 0x7E00
+    if math.isinf(v):
+        return (sign << 15) | 0x7C00
     if v == 0.0:
         return sign << 15
-    if math.isnan(value):
-        return 0x7E00
-    if math.isinf(value):
-        return (sign << 15) | 0x7C00
 
-    e = int(math.floor(math.log(v, 2)))
-    mant = v / (2**e) - 1.0
+    e = math.frexp(v)[1] - 1
+    if e < -14:
+        # Subnormal range; a carry into 0x0400 yields the smallest normal.
+        return (sign << 15) | round(v * 2**24)
 
+    frac = round((v / 2**e - 1.0) * 1024)
+    if frac == 1024:
+        frac = 0
+        e += 1
     exp = e + 15
-    frac = int(mant * (2**10))
+    if exp >= 31:
+        return (sign << 15) | 0x7C00
     return (sign << 15) | (exp << 10) | frac
 
 
-def _build_float_from_bits_dispatch() -> dict[int, callable]:
+def _build_float_from_bits_dispatch() -> dict[int, Callable]:
     """Builds a dispatch table for converting raw bits to floats."""
     return {
         16: (lambda raw: struct.unpack('>e', struct.pack('>H', raw))[0])
@@ -494,7 +505,7 @@ def _build_float_from_bits_dispatch() -> dict[int, callable]:
     }
 
 
-def _build_float_to_bits_dispatch() -> dict[int, callable]:
+def _build_float_to_bits_dispatch() -> dict[int, Callable]:
     """Builds a dispatch table for converting floats to raw bits."""
     return {
         16: (lambda value: struct.unpack('>H', struct.pack('>e', value))[0])

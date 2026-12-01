@@ -129,6 +129,21 @@ This allows higher‑level code to treat extracted fields as structured units ra
   | raw_value | int, bytearray, or virtual_bytearray | The internal value of the field. Byte sequences can remain virtual so that composed data is not copied unnecessarily. |
   | info_size | InfoSize | Size descriptor for this value.<br>It provides the byte and bit length of the field and determines how the raw_value is masked, extracted, and written back into the byte sequence. |
 
+- __Out-of-range values (wrap-around)__
+
+  `from_signed_int` and `from_unsigned_int` (and `from_bool`) do not raise an
+  error when the value does not fit in the requested bit width. By design, the
+  value is wrapped to the width using two's-complement / bitmask semantics:
+
+  ```python
+  size = InfoSize(0, 8)
+  Info.from_unsigned_int(0x1FF, size).raw_value  # 0xFF (upper bits dropped)
+  Info.from_signed_int(-1, size).raw_value       # 0xFF
+  Info.from_signed_int(256, size).raw_value      # 0x00
+  ```
+
+  Validate the range beforehand if overflow must be treated as an error.
+
 - __Classmethod List__
 
   | Classmethod | Description |
@@ -217,6 +232,12 @@ bits_get extracts a field from a bytearray or virtual_bytearray using an
 offset and size, and returns an Info object. Byte-aligned results are
 represented as zero-copy virtual_bytearray slices. Non-byte-aligned results
 are converted to an integer for bit masking and front-packing.
+
+Because byte-aligned results are views, later changes to the source buffer are
+visible through the returned Info. Copy the value (for example with
+`info.to_bytes`) if a snapshot is needed. If the requested range exceeds the
+buffer length, `IndexError` is raised (`bits_set` behaves the same way and
+leaves the buffer unchanged).
 
 Input:
 
