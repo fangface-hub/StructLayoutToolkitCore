@@ -283,13 +283,29 @@ print(part.to_bytes())  # b"bcde"
 print(value[2])         # 99 (ord("c"))
 ```
 
-## Documentation
+## API Documentation
 
-For detailed usage, examples, and parameter descriptions, refer to the docstrings via:
+The [API documentation](https://fangface-hub.github.io/StructLayoutToolkitCore/) provides HTML reference pages generated from the `sltcore` docstrings and a downloadable PDF. The `API documentation` GitHub Actions workflow publishes both formats to GitHub Pages when a release is published, and can also be started manually. Set the repository's Pages source to **GitHub Actions** in Settings > Pages.
 
-python
+### Build the documentation locally
 
-- help(sltcore.InfoSize)
-- help(sltcore.Info)
-- help(sltcore.bits_get)
-- help(sltcore.bits_set)
+Install Python 3.12 or later, [uv](https://docs.astral.sh/uv/), `latexmk`, and the LaTeX packages/fonts needed by Sphinx. On Ubuntu, install the LaTeX tools with:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y make latexmk texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended texlive-plain-generic
+```
+
+From the repository root, build both HTML and PDF:
+
+```bash
+bash docs/build.sh
+```
+
+On Windows, run the PowerShell script instead:
+
+```powershell
+./docs/build.ps1
+```
+
+The scripts install and run Sphinx from the locked `docs` dependency group with `uv`, and treat Sphinx warnings as errors. Open `docs/_build/html/index.html` to view the HTML documentation; the PDF is `docs/_build/html/sltcore-api.pdf`.

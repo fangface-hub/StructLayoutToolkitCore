@@ -14,37 +14,29 @@ def bits_get(buf: bytearray | virtual_bytearray,
              offset: InfoSize,
              size: InfoSize,
              scale: float = 1.0) -> Info:
-    """Extracts a slice of bits from the given bytearray
-       starting at the specified bit offset and spanning
-       the specified bit size. Returns an Info object containing
-       the extracted raw value and an InfoSize representing
-       the size of the extracted data.
-       the `scale` parameter represents the LSB weight used
-         for value normalization.
-    Parameters:
-    - buf: The source bytearray or virtual_bytearray to extract bits from.
-    - offset (InfoSize): The bit offset from the start of buf to begin
-      extraction.
-    - size (InfoSize): The number of bits to extract.
-    - scale (float): The LSB weight used for value normalization.
+    """Extract a slice of bits from a bytearray or virtual_bytearray.
+
+    The returned Info contains the extracted value and its size. The
+    ``scale`` parameter represents the LSB weight used for value
+    normalization.
+
+    Args:
+        buf: The source bytearray or virtual_bytearray.
+        offset: The bit offset from the start of ``buf``.
+        size: The number of bits to extract.
+        scale: The LSB weight used for value normalization.
 
     Returns:
-    - Info: An Info object where raw_value contains the extracted bits as an
-      integer, and info_size indicates the size of the extracted data.
+        An Info containing the extracted value and its size.
 
     Raises:
-    - IndexError: If the requested range exceeds the buffer length.
+        IndexError: If the requested range exceeds the buffer length.
 
     Notes:
-    - For byte-aligned ranges, raw_value is a zero-copy view of buf, so later
-      changes to buf are visible through the returned Info.
-    - The extraction returns the bits as an integer in the raw_value
-      field of the Info object.
-    - Only the necessary byte range is extracted.
-    - Leading and trailing unwanted bits are masked out.
-    - The returned Info object's raw_value is front-packed, meaning
-      the first bit of the extracted range aligns with the most
-      significant bit of raw_value.
+        Byte-aligned results are zero-copy views, so later changes to ``buf``
+        are visible through the returned Info. Other ranges are front-packed
+        into the raw value, with the first bit aligned to its most significant
+        bit. Only the necessary byte range is extracted.
     """
     _check_range(len(buf), offset, size)
     if offset.bit == 0 and size.bit == 0:
