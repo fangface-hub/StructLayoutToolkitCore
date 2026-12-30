@@ -1,6 +1,6 @@
 [project]
 name = "sltcore"
-version = "1.7.3"
+version = "1.7.4"
 license = "MIT"
 license-files = ["LICENSE"]
 description = "A toolkit for handling structured data layouts and bit-level operations."
@@ -14,7 +14,7 @@ keywords = ["struct", "byte", "bit", "layout", "data", "serialization", "deseria
 
 [project.urls]
 Homepage = "https://github.com/fangface-hub/StructLayoutToolkitCore"
-Documentation = "https://github.com/fangface-hub/StructLayoutToolkitCore#readme"
+Documentation = "https://fangface-hub.github.io/StructLayoutToolkitCore/"
 Repository = "https://github.com/fangface-hub/StructLayoutToolkitCore"
 Issues = "https://github.com/fangface-hub/StructLayoutToolkitCore/issues"
 
@@ -28,6 +28,9 @@ packages = ["src/sltcore"]
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+]
+docs = [
+    "sphinx>=8.2.3",
 ]
 
 [tool.pytest.ini_options]
